@@ -1,31 +1,22 @@
-import express from "express";
 import 'dotenv/config';
-import cors from 'cors';
-import cookieParser from 'cookie-parser';
-import rateLimit from "express-rate-limit";
-import { login, signupUser, me, changePassword, forgetPassword, resetPassword } from "./controllers/auth.controller.ts";
-import { authMiddleware } from "./middleware/index.ts";
+import {app} from "./app.ts";
+import { connectDatabase } from "@repo/db";
 
-const app = express();
-const limiter = rateLimit({
-	windowMs: 5 * 60 * 1000,
-	limit: 50,
-	standardHeaders: 'draft-8',
-	legacyHeaders: false,
-	ipv6Subnet: 56,
-	message: "too much request you want to spoil my well written api",
-	statusCode: 429,
+if (!process.env.DATABASE_URL) {
+  console.error("DATABASE_URL is missing. Check your .env location and name.");
+  process.exit(1);
+}
+
+const PORT = Number(process.env.PORT) || 3001;
+try {
+await connectDatabase().then(()=>{    
+    app.listen(process.env.PORT || 3001 , ()=>{
+        console.log(`your app is listening on PORT : ${process.env.PORT}`);
+    })
+}).catch((error)=>{
+    throw new Error(`your server is not running and error is ${error}`);
 })
-
-app.use(cors());
-app.use(express.json());
-app.use(cookieParser());
-app.use(limiter);
-
-app.post("/api/login", login);
-app.post("/api/signup", signupUser);
-app.get("/api/me", authMiddleware, me);
-app.post("/api/change-password", authMiddleware, changePassword);
-app.post("/api/forget-password", forgetPassword);
-app.post("/api/reset-password", resetPassword);
-// app.post("api/logout", authMiddleware, logoutUser);
+}catch (error) {
+	console.error("Failed to connect to the database:", error);
+	process.exit(1);
+}	

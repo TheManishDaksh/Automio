@@ -34,9 +34,8 @@ const signupUser = async (req: Request, res: Response) => {
 
     try {
         const findUser = await db.orm.public.User.where({
-            username: username,
             email: email
-        })
+        }).first();
         if (findUser) {
             return res.status(300).send("user already exist with this name or username or email");
         }
@@ -56,7 +55,7 @@ const signupUser = async (req: Request, res: Response) => {
 
         const accessToken = generateAccessToken({ id: user.id, email: user.email });
         const refreshToken = generateRefreshToken({ id: user.id });
-        return res.status(201).json({
+        return res.status(201).cookie('accessToken', accessToken, { httpOnly: true, secure: true }).cookie("refreshToken", refreshToken, { httpOnly: true, secure: true }).json({
             success: true,
             data: { id: user.id, username: user.username, email: user.email },
             accessToken,
@@ -193,17 +192,20 @@ const me = async (req: Request, res: Response) => {
         if (!user) {
             return res.status(404).send({ message: "user not found" });
         }
-        return res.status(200).send({ success: true, user: user });
+        return res.status(200).send({ success: true, userId: user.id, username: user.username, email: user.email });
     } catch (error) {
         console.log(error);
         return res.status(500).send({ message: "something went wrong while fetching user" });
     }
 }
 
-// const logoutUser = async (req: Request, res: Response) => {
-
-// }
-// auth-middleware,logout user
+const logoutUser = async (req: Request, res: Response) => {
+    const { accessToken, refreshToken } = req.cookies;
+    if (!accessToken || !refreshToken) {
+        return res.status(400).send({ message: "No tokens found" });
+    }
+     return res.clearCookie('accessToken').clearCookie('refreshToken').status(200).send({ message: "Logged out successfully" });
+}
 
 export {
     signupUser,
@@ -211,5 +213,6 @@ export {
     forgetPassword,
     resetPassword,
     changePassword,
-    me
+    me,
+    logoutUser
 }

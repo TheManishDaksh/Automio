@@ -1,5 +1,5 @@
+import 'dotenv/config';
 import { createServer } from "node:http";
-
 import { listUsers } from "./prisma/users";
 
 const port = Number(process.env.PORT ?? 3001);
