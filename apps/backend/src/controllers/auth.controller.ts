@@ -1,7 +1,7 @@
+import 'dotenv/config';
 import { db } from "@repo/db";
 import type { Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import "dotenv/config";
 import bcrypt from 'bcrypt';
 
 interface User {
@@ -19,7 +19,7 @@ if (!ACCESSTOKEN_SECRET || !REFRESHTOKEN_SECRET) {
 const generateAccessToken = (user: User) =>
     jwt.sign({ id: user.id, email: user.email }, ACCESSTOKEN_SECRET, {
         expiresIn: "15m",
-    });
+    })
 
 const generateRefreshToken = (user: User) =>
     jwt.sign({ id: user.id }, REFRESHTOKEN_SECRET, { expiresIn: "7d" });
@@ -67,7 +67,7 @@ const signupUser = async (req: Request, res: Response) => {
         console.error(error);
         return res.status(500).send("Something went wrong during signup");
     }
-};
+}
 
 const login = async (req: Request, res: Response) => {
     const { username, email, password } = req.body;
@@ -89,17 +89,20 @@ const login = async (req: Request, res: Response) => {
         }
         const accessToken = generateAccessToken({ id: user.id, email: user.email });
         const refreshToken = generateRefreshToken({ id: user.id });
-        return res.status(200).json({
+
+        const options = {
+            httpOnly: true,
+            secure: true
+        }
+        return res.status(200).cookie('accessToken', accessToken, options).cookie("refreshToken", refreshToken, options).json({
             success: true,
-            data: { id: user.id, username: user.username, email: user.email },
-            accessToken: accessToken,
-            refreshToken: refreshToken,
+            data: { id: user.id, username: user.username, email: user.email }
         });
     } catch (error) {
         console.error(error);
         return res.status(500).send("Something went wrong during login");
     }
-};
+}
 
 // these two routes are for the user that has been forget his password and unable to login his account
 // forgetPasswors and resetPassword
@@ -113,7 +116,7 @@ const forgetPassword = async (req: Request, res: Response) => {
         })
     }
     try {
-         const user = email
+        const user = email
             ? await db.orm.public.User.first({ email })
             : await db.orm.public.User.first({ username });
         // suggestion - do email verification here by resend otp method
@@ -123,29 +126,26 @@ const forgetPassword = async (req: Request, res: Response) => {
                 message: "user does not found"
             })
         }
-        res.status(200).json({
-            message : "user found",
-            user:
-        })
+        res.status(200).json("user found, you can reset your password now");
     } catch (error) {
         console.log(error);
         return res.status(400).send("something went wrong in db during finding user in reset-password")
     }
 }
 
-const resetPassword = async(req: Request, res: Response)=>{
+const resetPassword = async (req: Request, res: Response) => {
     const { email, newPassword } = req.body;
-    if(!newPassword && !email){
+    if (!newPassword && !email) {
         return res.status(400).send("Both fields are required");
     }
     //do zod or any kind of verification
     try {
-        const user = await db.orm.public.User.first({email});
-        if(!user){
+        const user = await db.orm.public.User.first({ email });
+        if (!user) {
             return res.status(400).send("user does not found with this email")
         }
         const hashedPassword = await bcrypt.hash(newPassword, 10);
-        const uppdatePassword = await db.orm.public.User.where({email}).update({password:hashedPassword});
+        const uppdatePassword = await db.orm.public.User.where({ email }).update({ password: hashedPassword });
 
         return res.status(200).send("password updated");
     } catch (error) {
@@ -163,7 +163,7 @@ const changePassword = async (req: Request, res: Response) => {
     }
 
     try {
-        const userId = req.user.id; // set by your auth middleware
+        const userId = req.userId; // set by your auth middleware
 
         const user = await db.orm.public.User.first({ id: userId });
         if (!user) {
@@ -184,11 +184,11 @@ const changePassword = async (req: Request, res: Response) => {
         console.log(error);
         return res.status(500).send({ message: "something went wrong during updating password" });
     }
-};
+}
 
 const me = async (req: Request, res: Response) => {
     try {
-        const user = await db.orm.public.User.first({ id: req.user!.id });
+        const user = await db.orm.public.User.first({ id: req.userId });
 
         if (!user) {
             return res.status(404).send({ message: "user not found" });
@@ -198,5 +198,18 @@ const me = async (req: Request, res: Response) => {
         console.log(error);
         return res.status(500).send({ message: "something went wrong while fetching user" });
     }
-};
-// auth-middleware 
+}
+
+// const logoutUser = async (req: Request, res: Response) => {
+
+// }
+// auth-middleware,logout user
+
+export {
+    signupUser,
+    login,
+    forgetPassword,
+    resetPassword,
+    changePassword,
+    me
+}

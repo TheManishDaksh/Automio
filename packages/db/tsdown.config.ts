@@ -17,3 +17,13 @@ export default defineConfig({
       !isBuiltin(id),
   },
 });
+
+declare global {
+  namespace Express {
+    interface Request {
+      userId?: string;
+    }
+  }
+}
+
+export {}
